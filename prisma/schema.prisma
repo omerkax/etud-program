@@ -1,0 +1,97 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+model Parcel {
+  id           String   @id @default(cuid())
+  createdAt    DateTime @default(now())
+  name         String?
+  rawJson      Json
+  geojson      Json
+  srid         Int      @default(4326)
+  areaM2       Float
+  perimeterM   Float
+  frontages    Frontage[]
+  setbacks     Setback[]
+  buildables   BuildableArea[]
+}
+
+model Frontage {
+  id        String   @id @default(cuid())
+  parcelId  String
+  parcel    Parcel   @relation(fields: [parcelId], references: [id], onDelete: Cascade)
+  edgeKey   String   // "A" | "B" | "C" | "D"
+  tag       String   // "road" | "side" | "rear" | "neighbor"
+  colorHex  String
+  segment   Json     // GeoJSON LineString for that edge
+}
+
+model Setback {
+  id           String   @id @default(cuid())
+  parcelId     String
+  parcel       Parcel   @relation(fields: [parcelId], references: [id], onDelete: Cascade)
+  edgeKey      String
+  expression   String   // e.g. "3", "5m", "H/2"
+  floorHeight  Float?   // for H
+  floorCount   Int?
+  resolvedM    Float?   // computed meters
+}
+
+model BuildableArea {
+  id          String   @id @default(cuid())
+  parcelId    String
+  parcel      Parcel   @relation(fields: [parcelId], references: [id], onDelete: Cascade)
+  geojson     Json
+  areaM2      Float
+  perimeterM  Float
+  tiaM2       Float?
+  taksMaxM2   Float?
+}
+
+model Block {
+  id        String   @id @default(cuid())
+  name      String
+  floors    Floor[]
+}
+
+model Floor {
+  id            String      @id @default(cuid())
+  blockId       String
+  block         Block       @relation(fields: [blockId], references: [id], onDelete: Cascade)
+  index         Int         // 0 = zemin, 1.. = normal, -1.. = bodrum
+  areaM2        Float
+  coreM2        Float       @default(0)
+  circulationM2 Float       @default(0)
+  schema        Json?       // resolved allocation schema
+  rooms         Room[]
+  furniture     Furniture[]
+}
+
+model Room {
+  id       String   @id @default(cuid())
+  floorId  String
+  floor    Floor    @relation(fields: [floorId], references: [id], onDelete: Cascade)
+  type     String
+  polygon  Json     // GeoJSON Polygon or Konva points
+}
+
+model Furniture {
+  id       String   @id @default(cuid())
+  floorId  String
+  floor    Floor    @relation(fields: [floorId], references: [id], onDelete: Cascade)
+  roomId   String?
+  type     String   // 'bed','wardrobe6','sofa','sink60','cooktop60','cab30', ...
+  x        Float
+  y        Float
+  w        Float
+  h        Float
+  rotation Float    @default(0)
+}
